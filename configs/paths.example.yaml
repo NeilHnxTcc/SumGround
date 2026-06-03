@@ -1,0 +1,28 @@
+# Copy this file to configs/paths.yaml or set equivalent environment variables.
+model_name_or_path: Qwen/Qwen2.5-VL-7B-Instruct
+ckpt_root: ./outputs/checkpoints
+data_root: ./data
+preprocessed_root: ./data/preprocessed
+hybrid_cache_path: null
+
+train_datasets:
+  - ego4d_naq
+  - didemo
+  - queryd
+  - hirest_grounding
+  - coin
+  - momentor
+  - youcook2
+
+eval_temporal_grounding:
+  - tacos:test
+  - charades_sta:test
+  - qvhighlights:val
+  - activitynet_captions:test
+  - ego4d_nlq:val
+
+eval_vqa:
+  - tempcompass
+  - mvbench
+  - egoschema
+  - videomme

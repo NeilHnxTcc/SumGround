@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Data and generated artifacts
+/data/
+/dataset/
+/Charades
+/Charades_preprocessed_data*
+/*_preprocessed_data
+/eval_preprocessed_data*
+videomind/dataset/.hybrid_cache/
+/outputs/
+/results/
+/ckpts/
+/checkpoints/
+logs/
+wandb/
+swanlog/
+*.log
+*.jsonl
+*.png
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.mp4
+*.mkv
+*.webm
+*.avi
+*.mov
+*.pkl
+*.pickle
+*.npy
+*.npz
+
+# Local config
+configs/paths.yaml
+.env
+
+# Temporary local launchers
+scripts/tmp_*.sh

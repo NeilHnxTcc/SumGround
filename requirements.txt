@@ -1,0 +1,23 @@
+# Minimal runtime dependencies for the open-source snapshot.
+# Install torch/torchvision matching your CUDA first, then install these.
+accelerate==1.4.0
+datasets==3.3.1
+deepspeed==0.14.5
+flash-attn==2.6.3
+math-verify==0.6.0
+nncore
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+packaging
+pandas==2.2.3
+peft==0.14.0
+pillow
+qwen-vl-utils==0.0.10
+tabulate
+termplotlib
+torch==2.6.0
+torchvision==0.21.0
+tqdm
+transformers==4.50.0
+trl==0.15.1
+vllm==0.7.2
