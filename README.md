@@ -14,10 +14,14 @@ This repository contains a cleaned release snapshot of the final training path, 
 - **Dual-task RLVR.** Training uses a chunk relevance reward to guide memory selection and a localization reward to optimize final temporal grounding.
 - **Stage yes/no gating and anchor RL.** The released final method uses stage-level yes/no supervision, hybrid yes/no top-k anchor selection, anchor reward, grounding loss, and an out-of-window penalty.
 
+![MemGround pipeline](assets/memground_pipeline.png)
+
 ## Repository Layout
 
 ```text
 .
+  assets/
+    memground_pipeline.png         # pipeline figure cropped from the paper draft
   scripts/
     train_anchor_auto_wr.sh        # final MemGround training launcher
     preprocess_train.sh            # preprocessing for training datasets
@@ -51,6 +55,28 @@ The release was validated with the final training path on an 8-GPU node using Qw
 
 Datasets and preprocessed tensors are not committed. Please download each dataset from its official source and place it under `data/` following the adapter conventions.
 
+For temporal-grounding annotations, we follow the data-preparation convention used by [UniTime](https://github.com/Lzq5/UniTime): each dataset can be converted into a JSON list whose items contain a query id, video id, query/window annotations, video duration, video path, and task mode. A minimal item is:
+
+```json
+[
+  {
+    "qid": 0,
+    "id": "3MSZA",
+    "annos": [
+      {
+        "query": "person turn a light on.",
+        "window": [[24.3, 30.4]]
+      }
+    ],
+    "duration": 30.96,
+    "video_path": "./videos/3MSZA.mp4",
+    "mode": "mr"
+  }
+]
+```
+
+UniTime also provides dataset-construction examples and optional preprocessed annotations; see its `Data Preparation` section for the canonical conversion workflow. MemGround's dataset adapters then map these annotations into the hybrid training/evaluation format used by this repository.
+
 Typical training layout:
 
 ```text
@@ -79,6 +105,18 @@ data/
 Preprocessing creates `video_inputs.pt` and `video_kwargs.json` under dataset-specific preprocessed directories. These generated tensors are ignored by git.
 
 For private or license-restricted datasets, this repository provides only code and path conventions. Users are responsible for obtaining data according to the corresponding dataset licenses.
+
+The paper's hybrid training set uses the following sampling budgets:
+
+| Dataset | Max Samples |
+| --- | ---: |
+| NaQ / `ego4d_naq` | 7,000 |
+| DiDeMo | 8,000 |
+| QuerYD | 5,000 |
+| HiRest | 3,500 |
+| COIN | 5,000 |
+| Momentor | 7,000 |
+| YouCook2 | 7,000 |
 
 ## Preprocessing
 
@@ -165,15 +203,37 @@ Checkpoints are not included in this repository. Model weights and release check
 
 ## Results
 
-The public README intentionally does not include unreleased anonymous-submission numbers. Please fill in the table below once the final paper metadata and checkpoint release are ready.
+The following numbers are from the provided manuscript draft.
 
-| Setting | Benchmark | Metric | Result |
-| --- | --- | --- | --- |
-| Zero-shot TG | Charades-STA | R@1, IoU=0.5 | TBD |
-| Zero-shot TG | ActivityNet Captions | R@1, IoU=0.5 | TBD |
-| Zero-shot TG | Ego4D NLQ | R@1, IoU=0.3 | TBD |
-| Fine-tuned TG | Public TG benchmarks | Dataset metric | TBD |
-| VideoQA with grounding | Long-video QA benchmarks | Accuracy | TBD |
+### Temporal Grounding
+
+Long-video benchmarks report `R1@0.3`, `R1@0.5`, and `mIoU`; short-video benchmarks report `R1@0.5`, `R1@0.7`, and `mIoU`.
+
+| Method | Ego4D R1@.3 | Ego4D R1@.5 | Ego4D mIoU | TACoS R1@.3 | TACoS R1@.5 | TACoS mIoU | Charades R1@.5 | Charades R1@.7 | Charades mIoU | ANet R1@.5 | ANet R1@.7 | ANet mIoU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| UniTime | 14.67 | 7.38 | 10.18 | 50.06 | 31.54 | 33.38 | 59.09 | 31.88 | 52.19 | 22.77 | 14.14 | 27.31 |
+| Time-R1 | 4.82 | 2.51 | 3.51 | 30.54 | 17.72 | 20.54 | 60.80 | 35.30 | 58.10 | 39.00 | 21.40 | 40.50 |
+| TimeLens | 13.48 | 7.56 | 9.27 | 47.40 | 35.20 | 32.77 | 39.80 | 14.50 | 42.30 | 35.20 | 19.70 | 37.30 |
+| Time-R1, retrained | 1.95 | 0.63 | 1.68 | 21.49 | 11.05 | 15.20 | 57.74 | 31.53 | 51.19 | 26.39 | 12.39 | 29.99 |
+| TimeLens, retrained | 10.66 | 5.37 | 7.87 | 44.80 | 28.11 | 29.90 | 66.48 | 34.38 | 54.85 | 36.03 | 18.11 | 38.43 |
+| **MemGround** | **16.61** | **10.25** | **12.25** | **53.56** | **39.27** | **37.18** | **66.75** | **39.54** | **56.31** | **34.48** | **19.03** | **37.66** |
+
+### Video Understanding Preservation
+
+| Method | MVBench | TempCompass | EgoSchema | VideoMME |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen2-VL | 67.4 | 69.0 | 65.0 | 50.3 |
+| UniTime | 29.1 | 28.2 | 17.0 | 22.9 |
+| Qwen2.5-VL | 66.4 | 71.6 | 65.6 | 51.6 |
+| **MemGround** | **66.5** | **71.7** | **67.2** | **51.2** |
+
+### Efficiency And Ablations
+
+| Setting | Key Result |
+| --- | --- |
+| Ego4D-NLQ inference trade-off | MemGround processes 51,463 visual tokens with 3.98GB extra token memory and reaches 16.87 R1@0.3, 10.05 R1@0.5, 12.27 mIoU. |
+| SGMO training | No-detach visual gradients causes OOM; SGMO reaches 37.18 mIoU on TACoS and 56.31 mIoU on Charades-STA. |
+| 60-frame training memory | Full visual gradients use 68.82GB peak memory; detached visual gradients use 32.12GB. |
 
 ## Reproducibility Notes
 
