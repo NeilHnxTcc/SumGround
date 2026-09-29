@@ -17,7 +17,7 @@ from transformers.generation.utils import (
 )
 from transformers.modeling_utils import ModelOutput
 
-from hnx_code.my_qwen_function_v6 import (
+from sumground.modeling.my_qwen_function_v6 import (
     _build_dummy_pv_for_zero3,
     _build_stage_ranges_by_summaries,
     _build_stage_ranges_by_summaries_for_timestamp,
@@ -70,6 +70,7 @@ class SingleSamplePrefillResult:
     stage_suffix_full_logits: Optional[List[torch.Tensor]] = None  # [num_stages] list of [vocab_size] logits at suffix last token
     pre_tail_seq_len: int = 0  # tail forward 前 accumulated_cache 的序列长度
     anchor_vision_len: int = 0  # anchor stage 保留的 vision token 数量 (keep_anchor_vision_tokens 启用时)
+    cached_visual_stage_indices: Optional[List[int]] = None
 
 
 
@@ -105,6 +106,9 @@ def _build_rollout_gate_trace(result: SingleSamplePrefillResult) -> Dict[str, An
         "anchor_stage_idx": int(getattr(result, "anchor_stage_idx", -1)),
         "visible_stage_indices": [
             int(stage_idx) for stage_idx, keep in zip(stage_indices, stage_keep_mask) if bool(keep)
+        ],
+        "cached_visual_stage_indices": [
+            int(stage_idx) for stage_idx in (getattr(result, "cached_visual_stage_indices", None) or [])
         ],
         "fallback_used": bool(result.stage_yesno_fallback_used),
         "yes_logits": yes_logits,
@@ -1200,6 +1204,7 @@ def _staged_prefill_single_sample(
 
     # --- Append vision KV to accumulated cache ---
     anchor_vision_len_final = 0
+    cached_visual_stage_indices: List[int] = []
 
     # --- Stage2 pre-determined vision KV cache mode ---
     if stage2_sample_detail is not None and visible_vision_cache:
@@ -1257,6 +1262,7 @@ def _staged_prefill_single_sample(
             accumulated_cache._seen_tokens = accumulated_seq_len + _vis_total_len
             accumulated_seq_len += _vis_total_len
             anchor_vision_len_final = _vis_total_len
+            cached_visual_stage_indices = sorted(int(stage_idx) for stage_idx in visible_vision_cache)
             best_vision_ids = torch.cat(_vis_ids_parts, dim=0) if _vis_ids_parts else None
             _dbg(f"stage2 vision KV appended: total_len={_vis_total_len} stages={sorted(visible_vision_cache.keys())} new_accumulated_seq_len={accumulated_seq_len}")
         else:
@@ -1281,6 +1287,7 @@ def _staged_prefill_single_sample(
         accumulated_cache._seen_tokens = accumulated_seq_len + _vis_total_len
         accumulated_seq_len += _vis_total_len
         anchor_vision_len_final = _vis_total_len
+        cached_visual_stage_indices = sorted(int(stage_idx) for stage_idx in visible_vision_cache)
         best_vision_ids = torch.cat(_vis_ids_parts, dim=0) if _vis_ids_parts else None
         _dbg(f"visible vision KV appended: total_len={_vis_total_len} stages={sorted(visible_vision_cache.keys())} new_accumulated_seq_len={accumulated_seq_len}")
     elif keep_anchor_vision_tokens and best_vision_kv is not None and best_vision_len > 0:
@@ -1310,6 +1317,7 @@ def _staged_prefill_single_sample(
             accumulated_cache._seen_tokens = accumulated_seq_len + best_vision_len
             accumulated_seq_len += best_vision_len
             anchor_vision_len_final = best_vision_len
+            cached_visual_stage_indices = [int(best_vision_stage_idx)]
             _dbg(f"anchor vision KV appended: vision_len={best_vision_len} best_vision_diff={best_vision_diff:.4f} new_accumulated_seq_len={accumulated_seq_len}")
 
     # --- 构建 gated visibility mask 并 inline 处理 tail ---
@@ -1384,6 +1392,7 @@ def _staged_prefill_single_sample(
                 stage_yesno_fallback_used=stage_yesno_fallback_used,
                 stage_suffix_full_logits=stage_suffix_full_logits_list if len(stage_suffix_full_logits_list) > 0 else None,
                 anchor_vision_len=anchor_vision_len_final,
+                cached_visual_stage_indices=cached_visual_stage_indices,
             )
 
     # No-tail fallback: 用主循环最后一个 stage 的 logits
@@ -1417,6 +1426,7 @@ def _staged_prefill_single_sample(
         stage_yesno_fallback_used=stage_yesno_fallback_used,
         stage_suffix_full_logits=stage_suffix_full_logits_list if len(stage_suffix_full_logits_list) > 0 else None,
         anchor_vision_len=anchor_vision_len_final,
+        cached_visual_stage_indices=cached_visual_stage_indices,
     )
 
 def drop_positions_from_cache_variable_leftpad(
@@ -1425,7 +1435,7 @@ def drop_positions_from_cache_variable_leftpad(
     input_ids: torch.Tensor,
     pad_token_id: int,
 ):
-    from hnx_code.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad as _base_drop
+    from sumground.modeling.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad as _base_drop
 
     return _base_drop(past_key_values, keep_mask_2d, input_ids, pad_token_id)
 

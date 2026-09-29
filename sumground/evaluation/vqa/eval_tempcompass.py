@@ -2,9 +2,9 @@
 TempCompass multi-choice QA evaluation.
 
 Usage (from project root):
-    python hnx_vqa/eval_tempcompass.py \
+    python -m sumground.evaluation.vqa.eval_tempcompass \
         --model_path <ckpt_or_base_model> \
-        --output_dir hnx_vqa/results/tempcompass/<run_name> \
+        --output_dir sumground/evaluation/vqa/results/tempcompass/<run_name> \
         [--device cuda:0] [--batch_size 1] [--max_new_tokens 256]
 
 Results are saved as JSONL files per GPU shard, then scored automatically.

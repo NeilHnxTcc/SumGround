@@ -6,13 +6,13 @@ Mirrors eval_tempcompass.py / eval_mvbench.py exactly.
 
 Usage (from project root):
     # Single GPU
-    python hnx_vqa/eval_egoschema.py \
+    python -m sumground.evaluation.vqa.eval_egoschema \
         --model_path <ckpt_or_base_model> \
-        --output_dir hnx_vqa/results/egoschema/<run_name>
+        --output_dir sumground/evaluation/vqa/results/egoschema/<run_name>
 
     # Multi-GPU
     for i in 0 1 2 3 4 5 6 7; do
-        CUDA_VISIBLE_DEVICES=$i python hnx_vqa/eval_egoschema.py \
+        CUDA_VISIBLE_DEVICES=$i python -m sumground.evaluation.vqa.eval_egoschema \
             --model_path <ckpt> --output_dir <dir> \
             --curr_idx $i --total_idx 8 &
     done && wait
@@ -261,7 +261,7 @@ def main():
 
     print(f"Done. Results saved to {out_file}")
 
-    from hnx_vqa.score_egoschema import score_results
+    from sumground.evaluation.vqa.score_egoschema import score_results
     score_results(args.output_dir)
 
 

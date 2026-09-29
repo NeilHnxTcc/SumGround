@@ -11,8 +11,8 @@ from transformers.models.qwen2_5_vl.processing_qwen2_5_vl import Qwen2_5_VLProce
 
 import transformers
 
-from hnx_code.my_qwen_function_v6 import _find_subseq_starts_end_1d_timestamp
-from hnx_code.my_qwen_function_v6 import _find_subseq_starts_1d
+from sumground.modeling.my_qwen_function_v6 import _find_subseq_starts_end_1d_timestamp
+from sumground.modeling.my_qwen_function_v6 import _find_subseq_starts_1d
 
 
 def date_processing_qwen2_5_vl__call__(

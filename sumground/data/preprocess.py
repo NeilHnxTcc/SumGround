@@ -1,4 +1,4 @@
-# preprocess_dataset.py
+"""Preprocess video datasets into cached Qwen2.5-VL model inputs."""
 import os
 import json
 import torch

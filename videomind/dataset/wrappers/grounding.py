@@ -4,8 +4,9 @@ import copy
 
 from torch.utils.data import Dataset
 
-from my_prompt import MyPrompt
-GROUNDER_PROMPT=MyPrompt.TEMPLATE_STAGE1
+from sumground.prompts import TemporalGroundingPrompts
+
+GROUNDER_PROMPT = TemporalGroundingPrompts.TEMPLATE_STAGE1
 
 
 class GroundingDataset(Dataset):

@@ -113,7 +113,7 @@ class Ego4DNaQDataset(GroundingDataset):
         else:
             raw_annos = nncore.load(self.ANNO_PATH_TEST, object_pairs_hook=OrderedDict)
 
-        # 加载 clip_uid -> video_uid 映射（与 preprocess_dataset_tbptt.py 保持一致）
+        # 加载 clip_uid -> video_uid 映射（与 sumground.data.preprocess 保持一致）
         clip_map, video_dur_map = _load_ego4d_clip_map()
 
         annos = []
@@ -152,7 +152,7 @@ class Ego4DNaQDataset(GroundingDataset):
                 # video_path uses video_uid (for potential online fallback)
                 video_path = nncore.join(self.VIDEO_ROOT, video_uid + '.mp4')
 
-                # Preprocessed path uses clip_uid (matches preprocess_dataset_tbptt.py output)
+                # Preprocessed path uses clip_uid (matches sumground.data.preprocess output)
                 preprocessed_path = nncore.join(self.PREPROCESSED_ROOT, split_name, 'videos', str(clip_uid).replace('/', '_'))
 
                 if not os.path.exists(preprocessed_path):
@@ -190,4 +190,3 @@ class Ego4DNaQDataset(GroundingDataset):
 
 
 
-    

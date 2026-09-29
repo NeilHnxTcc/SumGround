@@ -202,6 +202,9 @@ class BaseDataset(Dataset, ABC):
             if name == "timelens_activitynet":
                 print("Use timelens_activitynet")
                 data += load_timelens_activitynet(split=split)
+            if name == "timelens_charades":
+                print("Use timelens_charades")
+                data += load_timelens_charades(split=split)
             if name == "activitynet":
                 print("Use activitynet")
                 data += load_activitynet(split=split)
@@ -620,7 +623,7 @@ class TemporalGroundingDataset(BaseDataset):
     def _load_preprocessed_video(self, video_path):
         """Load video_inputs and video_kwargs from preprocessed .pt / .json files.
         
-        The preprocessed directory layout (from preprocess_dataset_tbptt.py):
+        The preprocessed directory layout (from sumground.data.preprocess):
           {preprocessed_data_dir}/{split}/videos/{video_key}/video_inputs.pt
           {preprocessed_data_dir}/{split}/videos/{video_key}/video_kwargs.json
         

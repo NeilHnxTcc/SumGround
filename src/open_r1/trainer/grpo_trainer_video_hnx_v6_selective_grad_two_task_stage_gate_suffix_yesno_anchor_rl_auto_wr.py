@@ -70,21 +70,22 @@ if is_peft_available():
 
 import json
 import random
-from my_prompt import MyPrompt
-from hnx_code.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad
-from hnx_code.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad_selective_grad
-from hnx_code.my_qwen_function_v6 import _slice_pixel_values_videos_flat_tokens
-from hnx_code.my_qwen_function_v6 import _make_stage_video_grid_thw_active
-from hnx_code.my_qwen_function_v6 import _qwen25vl_get_rope_index_3d_chunk
-from hnx_code.my_qwen_function_v6 import create_keep_mask_drop_between_visionstart_and_visionend 
-from hnx_code.my_qwen_function_v6 import create_keep_mask_drop_between_visionstart_and_visionend_for_timestamp
-from hnx_code.my_qwen_function_v6 import _build_stage_ranges_by_summaries
-from hnx_code.my_qwen_function_v6 import _count_video_tokens_1d
-from hnx_code.my_qwen_function_v6 import _build_stage_ranges_by_summaries_for_timestamp
+from sumground.prompts import TemporalGroundingPrompts
+from src.open_r1.objectives import combine_task_rewards, context_covers_positive_stage
+from sumground.modeling.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad
+from sumground.modeling.my_qwen_function_v6 import drop_positions_from_cache_variable_leftpad_selective_grad
+from sumground.modeling.my_qwen_function_v6 import _slice_pixel_values_videos_flat_tokens
+from sumground.modeling.my_qwen_function_v6 import _make_stage_video_grid_thw_active
+from sumground.modeling.my_qwen_function_v6 import _qwen25vl_get_rope_index_3d_chunk
+from sumground.modeling.my_qwen_function_v6 import create_keep_mask_drop_between_visionstart_and_visionend
+from sumground.modeling.my_qwen_function_v6 import create_keep_mask_drop_between_visionstart_and_visionend_for_timestamp
+from sumground.modeling.my_qwen_function_v6 import _build_stage_ranges_by_summaries
+from sumground.modeling.my_qwen_function_v6 import _count_video_tokens_1d
+from sumground.modeling.my_qwen_function_v6 import _build_stage_ranges_by_summaries_for_timestamp
 
 from transformers.cache_utils import DynamicCache
 
-from hnx_code.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import (
+from sumground.modeling.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import (
     StageSegmentResult,
     SingleSamplePrefillResult,
     _build_body_cache_keep_mask_mask_only as _build_body_cache_keep_mask_mask_only_qwen,
@@ -117,7 +118,7 @@ from hnx_code.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import (
 from torch.utils.checkpoint import checkpoint
 
 from transformers import AddedToken
-from hnx_code.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
+from sumground.modeling.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
 
 
 # [TBPTT-B ADD] 你下面代码里用到了 List/Dict/Optional 等
@@ -144,10 +145,10 @@ class StepPhaseTimingCallback(TrainerCallback):
 SYSTEM_PROMPT = "You are a video analysis expert."
 
 
-QUESTION_TEMPLATE_STAGE1 = MyPrompt.TEMPLATE_STAGE1
-QUESTION_TEMPLATE_STAGE2 = MyPrompt.TEMPLATE_STAGE2
-QUESTION_TEMPLATE_STAGE1_PART1 = MyPrompt.TEMPLATE_STAGE1_PART1
-QUESTION_TEMPLATE_STAGE1_PART2 = MyPrompt.TEMPLATE_STAGE1_PART2
+QUESTION_TEMPLATE_STAGE1 = TemporalGroundingPrompts.TEMPLATE_STAGE1
+QUESTION_TEMPLATE_STAGE2 = TemporalGroundingPrompts.TEMPLATE_STAGE2
+QUESTION_TEMPLATE_STAGE1_PART1 = TemporalGroundingPrompts.TEMPLATE_STAGE1_PART1
+QUESTION_TEMPLATE_STAGE1_PART2 = TemporalGroundingPrompts.TEMPLATE_STAGE1_PART2
 
 
 #---------------------------------------------------------- for TBPTT ----------------------------------------------------------
@@ -920,6 +921,7 @@ def _canonicalize_rollout_gate_trace(trace: Dict[str, Any]) -> Dict[str, Any]:
         "stage_actions": stage_actions,
         "anchor_stage_idx": int(trace.get("anchor_stage_idx", -1)),
         "visible_stage_indices": [int(x) for x in trace.get("visible_stage_indices", [])],
+        "cached_visual_stage_indices": [int(x) for x in trace.get("cached_visual_stage_indices", [])],
         "fallback_used": bool(trace.get("fallback_used", False)),
     }
 
@@ -1097,104 +1099,12 @@ def _build_anchor_rewards_and_visibility(
         visible_stage_indices = [int(x) for x in trace.get("visible_stage_indices", [])]
         if len(visible_stage_indices) == 0 and 0 <= anchor_idx < stage_count:
             visible_stage_indices = _stage_window_from_anchor(anchor_idx, stage_count, window_size=anchor_visible_stage_num)
-        visible_has_gt[row_idx] = any(0 <= idx < stage_count and float(stage_dist[idx].item()) > 0.0 for idx in visible_stage_indices)
+        visible_has_gt[row_idx] = context_covers_positive_stage(
+            stage_values=stage_dist,
+            summary_stage_indices=visible_stage_indices,
+            cached_visual_stage_indices=trace.get("cached_visual_stage_indices", []),
+        )
     return anchor_rewards, visible_has_gt, anchor_indices
-
-
-def _compute_visible_window_time_range(
-    rollout_gate_traces: Optional[List[Dict[str, Any]]],
-    stage_time_infos: List[Dict[str, Any]],
-    expected_rollout_count: int,
-) -> List[Optional[Tuple[float, float]]]:
-    """Compute the visible time window W=[ws, we] for each rollout.
-
-    For each rollout, union the time_range of all visible stages to get
-    the overall visible window.
-
-    Returns:
-        List of (ws, we) tuples, one per rollout. None if no visible stages.
-    """
-    rollout_count = max(0, int(expected_rollout_count))
-    if rollout_gate_traces is None or rollout_count == 0 or len(stage_time_infos) == 0:
-        return [None] * rollout_count
-
-    if len(rollout_gate_traces) == 1 and rollout_count > 1:
-        traces = rollout_gate_traces * rollout_count
-    elif len(rollout_gate_traces) == rollout_count:
-        traces = rollout_gate_traces
-    else:
-        return [None] * rollout_count
-
-    # Build stage_idx -> time_range mapping
-    stage_time_map: Dict[int, Tuple[float, float]] = {}
-    for info in stage_time_infos:
-        idx = int(info.get("stage_idx", -1))
-        tr = info.get("time_range")
-        if idx >= 0 and tr is not None:
-            stage_time_map[idx] = (float(tr[0]), float(tr[1]))
-
-    result: List[Optional[Tuple[float, float]]] = []
-    for trace in traces:
-        visible_indices = [int(x) for x in trace.get("visible_stage_indices", [])]
-        if len(visible_indices) == 0:
-            result.append(None)
-            continue
-        ws = float('inf')
-        we = float('-inf')
-        for idx in visible_indices:
-            if idx in stage_time_map:
-                s, e = stage_time_map[idx]
-                ws = min(ws, s)
-                we = max(we, e)
-        if ws < we:
-            result.append((ws, we))
-        else:
-            result.append(None)
-    return result
-
-
-def _compute_out_of_window_penalty(
-    completion_texts: List[str],
-    visible_windows: List[Optional[Tuple[float, float]]],
-    lambda_out: float,
-    device: torch.device,
-) -> torch.Tensor:
-    """Compute per-sample penalty factor for predictions extending beyond visible window.
-
-    penalty_factor = 1 - lambda_out * P_out
-    where P_out = 1 - |P ∩ W| / (|P| + eps)
-
-    Returns:
-        Tensor of shape (B,) with values in [1 - lambda_out, 1.0].
-    """
-    B = len(completion_texts)
-    factors = torch.ones((B,), dtype=torch.float32, device=device)
-    if lambda_out <= 0.0 or len(visible_windows) == 0:
-        return factors
-
-    eps = 1e-6
-    for i, (text, window) in enumerate(zip(completion_texts, visible_windows)):
-        if window is None:
-            continue
-        ws, we = window
-        # Parse prediction from completion text
-        answer_matches = re.findall(r"<answer>(.*?)</answer>", text, re.DOTALL)
-        if not answer_matches:
-            continue
-        last_answer = answer_matches[-1]
-        matches = re.findall(r"(\d+\.?\d*) (to|and) (\d+\.?\d*)", last_answer, re.IGNORECASE)
-        if not matches:
-            continue
-        ps = float(matches[-1][0])
-        pe = float(matches[-1][2])
-        p_len = pe - ps
-        if p_len <= 0:
-            continue
-        # Compute intersection length
-        inter = max(0.0, min(pe, we) - max(ps, ws))
-        p_out = 1.0 - inter / (p_len + eps)
-        factors[i] = 1.0 - lambda_out * p_out
-    return factors
 
 
 def _stage_mode_from_sets(grad_stage_set: Optional[set], summary_grad_stage_set: Optional[set]) -> str:
@@ -2093,7 +2003,6 @@ class Qwen2VLGRPOTrainer_Video_HNX_V6_K_STAGE_PARALLEL(Trainer):
         self.enable_stage_yesno_debug = bool(getattr(args, "enable_stage_yesno_debug", self.print_debug))
         self.keep_anchor_vision_tokens = bool(getattr(args, "keep_anchor_vision_tokens", False))
         self.short_moment_only = bool(getattr(args, "short_moment_only", False))
-        self.out_of_window_penalty_lambda = float(getattr(args, "out_of_window_penalty_lambda", 0.3))
 
         print(f'enable_window_curriculum: {self.enable_window_curriculum}')
         print(f'hard_case_no_off_policy: {self.hard_case_no_off_policy}')
@@ -2138,7 +2047,6 @@ class Qwen2VLGRPOTrainer_Video_HNX_V6_K_STAGE_PARALLEL(Trainer):
         print(f'enable_stage_yesno_debug: {self.enable_stage_yesno_debug}')
         print(f'keep_anchor_vision_tokens: {self.keep_anchor_vision_tokens}')
         print(f'short_moment_only: {self.short_moment_only}')
-        print(f'out_of_window_penalty_lambda: {self.out_of_window_penalty_lambda}')
 
         # Models
         # Trained model
@@ -4333,31 +4241,12 @@ class Qwen2VLGRPOTrainer_Video_HNX_V6_K_STAGE_PARALLEL(Trainer):
         # Sum the rewards from all reward functions : IoU + format, and given that format == 0 
         grounding_rewards = rewards_per_func.sum(dim=1)
 
-        # --- Out-of-window penalty: penalize predictions extending beyond visible window ---
-        if self.visual_compression and self.enable_stage_yesno_gate and self.out_of_window_penalty_lambda > 0.0:
-            stage_time_infos = _build_stage_time_infos(
-                num_segments=int(video_grid_thw[0, 0].item()) if isinstance(video_grid_thw, torch.Tensor) and video_grid_thw.numel() > 0 else 0,
-                summary_num=summary_num,
-                second_per_grid_t=float(second_per_grid_ts.view(-1)[0].item()) if isinstance(second_per_grid_ts, torch.Tensor) and second_per_grid_ts.numel() > 0 else 1.0,
-                time_offset=float(time_offset),
-            )
-            visible_windows = _compute_visible_window_time_range(
-                rollout_gate_traces=rollout_gate_traces,
-                stage_time_infos=stage_time_infos,
-                expected_rollout_count=int(grounding_rewards.numel()),
-            )
-            oow_penalty_factors = _compute_out_of_window_penalty(
-                completion_texts=completion_text,
-                visible_windows=visible_windows,
-                lambda_out=self.out_of_window_penalty_lambda,
-                device=device,
-            )
-            grounding_rewards = grounding_rewards * oow_penalty_factors
-            if self.print_debug:
-                print(f'out_of_window_penalty_factors: {oow_penalty_factors.tolist()}')
-                print(f'visible_windows: {visible_windows}')
         weighted_anchor_rewards = float(self.anchor_reward_weight) * anchor_rewards
-        total_rewards = grounding_rewards + weighted_anchor_rewards
+        total_rewards = combine_task_rewards(
+            grounding_rewards=grounding_rewards,
+            association_rewards=anchor_rewards,
+            association_weight=self.anchor_reward_weight,
+        )
         no_off_policy_flag = False
         if self.stage == 1 and self.apply_off_policy_rollout and self.hard_case_no_off_policy:
             max_on_policy_reward = total_rewards[1:].max()
@@ -4571,8 +4460,6 @@ class Qwen2VLGRPOTrainer_Video_HNX_V6_K_STAGE_PARALLEL(Trainer):
         self._metrics["kl"].append(self.accelerator.gather_for_metrics(mean_kl).mean().item())
         self._metrics["anchor_reward"].append(self.accelerator.gather_for_metrics(anchor_rewards.detach()).mean().item())
         self._metrics["grounding_reward"].append(self.accelerator.gather_for_metrics(grounding_rewards.detach()).mean().item())
-        if self.visual_compression and self.enable_stage_yesno_gate and self.out_of_window_penalty_lambda > 0.0:
-            self._metrics["out_of_window_penalty"].append(self.accelerator.gather_for_metrics(oow_penalty_factors.detach()).mean().item())
         self._metrics["visible_has_gt_rate"].append(self.accelerator.gather_for_metrics(visible_has_gt_mask.to(torch.float32)).mean().item())
         gate_valid_count = stage_action_valid_mask.to(torch.float32).sum()
         gate_keep_rate = (((stage_yesno_actions == 0) & stage_action_valid_mask).to(torch.float32).sum() / gate_valid_count.clamp_min(1.0))

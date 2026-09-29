@@ -8,5 +8,5 @@ for entry in $BENCHMARKS; do
   dataset="${entry%%:*}"
   split="${entry#*:}"
   echo "[preprocess-eval] $dataset:$split"
-  python preprocess_dataset_tbptt.py --dataset "$dataset" --split "$split" --model_name "$MODEL_NAME_OR_PATH" --num_workers "$NUM_WORKERS" --output_dir "$OUTPUT_DIR"
+  python -m sumground.data.preprocess --dataset "$dataset" --split "$split" --model_name "$MODEL_NAME_OR_PATH" --num_workers "$NUM_WORKERS" --output_dir "$OUTPUT_DIR"
 done

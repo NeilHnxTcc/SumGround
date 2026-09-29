@@ -2,11 +2,11 @@
 Score TempCompass multi-choice results.
 
 Usage:
-    python hnx_vqa/score_tempcompass.py --result_dir hnx_vqa/results/tempcompass/<run_name>
+    python -m sumground.evaluation.vqa.score_tempcompass --result_dir sumground/evaluation/vqa/results/tempcompass/<run_name>
 
 Or called programmatically:
-    from hnx_vqa.score_tempcompass import score_results
-    score_results("hnx_vqa/results/tempcompass/<run_name>")
+    from sumground.evaluation.vqa.score_tempcompass import score_results
+    score_results("sumground/evaluation/vqa/results/tempcompass/<run_name>")
 """
 
 import argparse

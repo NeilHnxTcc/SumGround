@@ -8,7 +8,7 @@ Runs 3 samples per benchmark on a single GPU to verify:
   - Answer extraction (returns int or None)
 
 Usage (from project root):
-    python hnx_vqa/smoke_test.py --model_path <base_model_or_ckpt> [--device cuda:0]
+    python -m sumground.evaluation.vqa.smoke_test --model_path <base_model_or_ckpt> [--device cuda:0]
 """
 
 import argparse
@@ -129,19 +129,19 @@ def main():
     results = {}
 
     if "mvbench" in args.benchmarks:
-        from hnx_vqa.eval_mvbench import load_mvbench
+        from sumground.evaluation.vqa.eval_mvbench import load_mvbench
         samples = load_mvbench("./dataset/mvbench")
         results["mvbench"] = test_benchmark("MVBench", samples, model, processor,
                                             args.total_pixels, extract, args.n)
 
     if "egoschema" in args.benchmarks:
-        from hnx_vqa.eval_egoschema import load_egoschema
+        from sumground.evaluation.vqa.eval_egoschema import load_egoschema
         samples = load_egoschema("./dataset/egoschema", "subset")
         results["egoschema"] = test_benchmark("EgoSchema", samples, model, processor,
                                               args.total_pixels, extract, args.n)
 
     if "videomme" in args.benchmarks:
-        from hnx_vqa.eval_videomme import load_videomme
+        from sumground.evaluation.vqa.eval_videomme import load_videomme
         samples = load_videomme("./dataset/videomme")
         results["videomme"] = test_benchmark("VideoMME", samples, model, processor,
                                              args.total_pixels, extract, args.n)

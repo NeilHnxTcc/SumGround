@@ -3,14 +3,14 @@ set -euo pipefail
 MODEL_PATH="${MODEL_PATH:?Set MODEL_PATH to a model or checkpoint directory}"
 GPU_LIST="${GPU_LIST:-0}"
 BENCHMARKS="${BENCHMARKS:-tempcompass mvbench egoschema videomme}"
-OUTPUT_ROOT="${OUTPUT_ROOT:-hnx_vqa/results/open_source_eval}"
+OUTPUT_ROOT="${OUTPUT_ROOT:-sumground/evaluation/vqa/results/open_source_eval}"
 IFS=',' read -ra gpus <<< "$GPU_LIST"
 num_gpus="${#gpus[@]}"
 for benchmark in $BENCHMARKS; do
   outdir="$OUTPUT_ROOT/$benchmark"
   mkdir -p "$outdir"
   for i in "${!gpus[@]}"; do
-    CUDA_VISIBLE_DEVICES="${gpus[$i]}" python hnx_vqa/eval_qwen25vl_allbench.py \
+    CUDA_VISIBLE_DEVICES="${gpus[$i]}" python -m sumground.evaluation.vqa.eval_qwen25vl_allbench \
       --benchmark "$benchmark" \
       --model_path "$MODEL_PATH" \
       --output_dir "$outdir" \
@@ -19,4 +19,4 @@ for benchmark in $BENCHMARKS; do
   done
   wait
 done
-python hnx_vqa/summarize_results.py || true
+python -m sumground.evaluation.vqa.summarize_results || true

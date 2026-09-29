@@ -2,7 +2,7 @@
 Score MVBench multi-choice results.
 
 Usage:
-    python hnx_vqa/score_mvbench.py --result_dir hnx_vqa/results/mvbench/<run_name>
+    python -m sumground.evaluation.vqa.score_mvbench --result_dir sumground/evaluation/vqa/results/mvbench/<run_name>
 """
 
 import argparse

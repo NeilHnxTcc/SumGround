@@ -13,7 +13,7 @@ export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:T
 export DEBUG_MODE="${DEBUG_MODE:-true}"
 
 MODEL_NAME_OR_PATH="${MODEL_NAME_OR_PATH:-Qwen/Qwen2.5-VL-7B-Instruct}"
-OUTDIR="${OUTDIR:-outputs/checkpoints/stage_gate_suffix_yesno_anchor_rl_auto_wr}"
+OUTDIR="${OUTDIR:-outputs/checkpoints/sumground-qwen25vl-7b}"
 DEEPSPEED_CONFIG="${DEEPSPEED_CONFIG:-scripts/zero3_offload.json}"
 NPROC_PER_NODE="${NPROC_PER_NODE:-8}"
 MASTER_ADDR="${MASTER_ADDR:-127.0.0.1}"
@@ -50,11 +50,12 @@ torchrun --nproc_per_node="$NPROC_PER_NODE" \
   --logging_steps 1 \
   --bf16 True \
   --torch_dtype bfloat16 \
+  --seed 42 \
   --data_seed 42 \
   --gradient_checkpointing false \
   --attn_implementation flash_attention_2 \
   --num_train_epochs "${NUM_TRAIN_EPOCHS:-2}" \
-  --run_name "${RUN_NAME:-stage_gate_suffix_yesno_anchor_rl_auto_wr}" \
+  --run_name "${RUN_NAME:-sumground-qwen25vl-7b}" \
   --report_to "${REPORT_TO:-none}" \
   --save_steps "${SAVE_STEPS:-500}" \
   --save_only_model "${SAVE_ONLY_MODEL:-False}" \
@@ -62,7 +63,7 @@ torchrun --nproc_per_node="$NPROC_PER_NODE" \
   --vllm_tensor_parallel_size 1 \
   --stage 1 \
   --apply_off_policy_rollout False \
-  --video_first True \
+  --video_first False \
   --pure_for_accuracy False \
   --pure_for_CoT False \
   --enhance_off_policy 0 \
@@ -106,5 +107,4 @@ torchrun --nproc_per_node="$NPROC_PER_NODE" \
   --enable_stage_yesno_debug False \
   --keep_anchor_vision_tokens True \
   --short_moment_only True \
-  --out_of_window_penalty_lambda 1.0 \
-  --prompt_split False
+  --prompt_split True

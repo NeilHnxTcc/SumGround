@@ -4,10 +4,10 @@ Uses direct HTTP requests instead of huggingface_hub internals to avoid SSL issu
 behind corporate proxies.
 
 Usage (from project root):
-    python hnx_vqa/download_dataset.py --repo OpenGVLab/MVBench --type dataset \
+    python -m sumground.evaluation.vqa.download_dataset --repo OpenGVLab/MVBench --type dataset \
         --local_dir /path/to/save
 
-    python hnx_vqa/download_dataset.py --repo lmms-lab/egoschema --type dataset \
+    python -m sumground.evaluation.vqa.download_dataset --repo lmms-lab/egoschema --type dataset \
         --local_dir /path/to/save [--ignore "*.zip"]
 """
 

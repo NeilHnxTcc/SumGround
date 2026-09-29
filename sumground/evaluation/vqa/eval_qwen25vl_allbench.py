@@ -8,17 +8,17 @@ Supports 4 benchmarks: tempcompass / mvbench / egoschema / videomme
 
 Usage (from project root):
     # Single GPU
-    python hnx_vqa/eval_qwen25vl_allbench.py \\
+    python -m sumground.evaluation.vqa.eval_qwen25vl_allbench \\
         --benchmark mvbench \\
         --model_path /path/to/ckpt \\
-        --output_dir hnx_vqa/results/mvbench/my_run
+        --output_dir sumground/evaluation/vqa/results/mvbench/my_run
 
     # Multi-GPU
     for i in 0 1 2 3 4 5 6 7; do
-        CUDA_VISIBLE_DEVICES=$i python hnx_vqa/eval_qwen25vl_allbench.py \\
+        CUDA_VISIBLE_DEVICES=$i python -m sumground.evaluation.vqa.eval_qwen25vl_allbench \\
             --benchmark videomme \\
             --model_path /path/to/ckpt \\
-            --output_dir hnx_vqa/results/videomme/my_run \\
+            --output_dir sumground/evaluation/vqa/results/videomme/my_run \\
             --curr_idx $i --total_idx 8 &
     done && wait
 """

@@ -87,16 +87,16 @@ class GRPOScriptArguments(ScriptArguments):
     )
 
     train_data_path: str = field(
-        default="/share/wy/Video/Charades/charades_annotation/train.json",
+        default="data/charades_sta/train.json",
         metadata={"help": "Path to the training data JSON file."},
     )
     eval_data_path: str = field(
-        default="/share/wy/Video/Charades/charades_annotation/val.json",
+        default="data/charades_sta/val.json",
         metadata={"help": "Path to the evaluation data JSON file."},
     )
 
     video_folder: str = field(
-        default="/share/wy/Video/Charades/Charades_v1",  # Replace with your actual video folder path
+        default="data/charades_sta/videos",
         metadata={"help": "Path to the folder containing video files."},
     )
     preprocessed_data_path: Optional[str] = field( # Add preprocessed_data_path argument
@@ -328,13 +328,6 @@ class GRPOScriptArguments(ScriptArguments):
         metadata={"help": "Sub-option of keep_anchor_vision_tokens. When True, only keep anchor vision tokens "
                           "when the positive window around best anchor has not expanded (size <= 1, i.e. short moment)."},
     )
-    out_of_window_penalty_lambda: Optional[float] = field(
-        default=0.3,
-        metadata={"help": "Lambda for out-of-window penalty. Penalizes predictions extending beyond the visible stage window. "
-                  "R = R_IoU * (1 - lambda * P_out), where P_out is the fraction of prediction outside the visible window. "
-                  "0.0 disables the penalty."},
-    )
-
 def merge_intervals(intervals):
     """Merge overlapping intervals into non-overlapping intervals.
     Copied from eval_benchmarks.py for training-evaluation consistency.
@@ -795,33 +788,33 @@ def main(script_args, training_args, model_args):
     # trainer_cls = Qwen2VLGRPOTrainer_Video_HNX 
     if script_args.summary_num != 0:
         if script_args.summary_version == 2:
-            from hnx_code.my_qwen_function_v2 import replace_sample
-            from hnx_code.my_timelabel_function_v2 import replace_timelabel
+            from sumground.modeling.my_qwen_function_v2 import replace_sample
+            from sumground.modeling.my_timelabel_function_v2 import replace_timelabel
             from src.open_r1.trainer import Qwen2VLGRPOTrainer_Video_HNX_V2
             trainer_cls = Qwen2VLGRPOTrainer_Video_HNX_V2
             print("[INFO] Using summary version 2: 1 vision start & 1 vision end")
         elif script_args.summary_version == 3:
-            from hnx_code.my_qwen_function_v3 import replace_sample
-            from hnx_code.my_timelabel_function_v3 import replace_timelabel
+            from sumground.modeling.my_qwen_function_v3 import replace_sample
+            from sumground.modeling.my_timelabel_function_v3 import replace_timelabel
             from src.open_r1.trainer import Qwen2VLGRPOTrainer_Video_HNX_V3
             trainer_cls = Qwen2VLGRPOTrainer_Video_HNX_V3
             print("[INFO] Using summary version 3: N vision start & N vision end")
         elif script_args.summary_version == 4:
-            from hnx_code.my_qwen_function_v4 import replace_sample
-            from hnx_code.my_timelabel_function_v4 import replace_timelabel
+            from sumground.modeling.my_qwen_function_v4 import replace_sample
+            from sumground.modeling.my_timelabel_function_v4 import replace_timelabel
             from src.open_r1.trainer import Qwen2VLGRPOTrainer_Video_HNX_V4
             trainer_cls = Qwen2VLGRPOTrainer_Video_HNX_V4
             print("[INFO] Using summary version 4: 1 vision start & N vision end")
         elif script_args.summary_version == 5:
-            from hnx_code.my_qwen_function_v5 import replace_sample
-            from hnx_code.my_timelabel_function_v5 import replace_timelabel
+            from sumground.modeling.my_qwen_function_v5 import replace_sample
+            from sumground.modeling.my_timelabel_function_v5 import replace_timelabel
             from src.open_r1.trainer import Qwen2VLGRPOTrainer_Video_HNX_V5
             trainer_cls = Qwen2VLGRPOTrainer_Video_HNX_V5
             print("[INFO] Using summary version 5: 1 vision start & 1 vision end")
 
         elif script_args.summary_version == 6:
-            from hnx_code.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import replace_sample_k_stage_parallel as replace_sample
-            from hnx_code.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
+            from sumground.modeling.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import replace_sample_k_stage_parallel as replace_sample
+            from sumground.modeling.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
             from src.open_r1.trainer.grpo_trainer_video_hnx_v6_selective_grad_two_task_stage_gate_suffix_yesno_anchor_rl_auto_wr import (
                 Qwen2VLGRPOTrainer_Video_HNX_V6_K_STAGE_PARALLEL,
             )
@@ -830,8 +823,8 @@ def main(script_args, training_args, model_args):
         else:
             raise ValueError(f"Invalid summary version: {script_args.summary_version}")
     else:
-        from hnx_code.my_qwen_function import replace_sample
-        from hnx_code.my_timelabel_function import replace_timelabel
+        from sumground.modeling.my_qwen_function import replace_sample
+        from sumground.modeling.my_timelabel_function import replace_timelabel
         from src.open_r1.trainer import Qwen2VLGRPOTrainer_Video_HNX
         trainer_cls = Qwen2VLGRPOTrainer_Video_HNX
 
@@ -924,7 +917,6 @@ def main(script_args, training_args, model_args):
     training_args.enable_stage_yesno_debug = script_args.enable_stage_yesno_debug
     training_args.keep_anchor_vision_tokens = script_args.keep_anchor_vision_tokens
     training_args.short_moment_only = script_args.short_moment_only
-    training_args.out_of_window_penalty_lambda = script_args.out_of_window_penalty_lambda
     # Initialize the GRPO trainer
 
 

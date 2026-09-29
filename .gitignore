@@ -43,3 +43,7 @@ configs/paths.yaml
 
 # Temporary local launchers
 scripts/tmp_*.sh
+
+# Local scratch work
+/.codex-staging/
+/tmp/

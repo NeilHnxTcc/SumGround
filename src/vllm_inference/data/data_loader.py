@@ -58,6 +58,33 @@ def load_timelens_activitynet(split="0_1min"):
     return conv_data
 
 
+def load_timelens_charades(split="test"):
+    data_path = os.environ.get(
+        "TIMELENS_CHARADES_ANNO_PATH",
+        "dataset/timelens_charades/charades-timelens.json",
+    )
+    data = json.load(open(data_path))
+    qid, conv_data = 0, []
+    video_root = os.environ.get(
+        "TIMELENS_CHARADES_VIDEO_ROOT",
+        "dataset/timelens_charades/videos/charades",
+    )
+    for video_id, meta_data in data.items():
+        video_path = os.path.join(video_root, f"{video_id}.mp4")
+        for i in range(len(meta_data["spans"])):
+            conv_data.append(
+                {
+                    "video": video_path,
+                    "duration": meta_data["duration"],
+                    "timestamp": meta_data["spans"][i],
+                    "sentence": meta_data["queries"][i].strip(),
+                    "qid": f"timelens_charades_{qid}",
+                }
+            )
+            qid += 1
+    return conv_data
+
+
 
 
 def load_charades(split="test"):

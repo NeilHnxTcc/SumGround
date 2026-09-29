@@ -10,7 +10,7 @@ from tqdm import tqdm
 from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration
 from src.vllm_inference.data import build_dataloader
 from src.vllm_inference.vllm_infer import vllmWrapper
-from my_prompt import MyPrompt
+from sumground.prompts import TemporalGroundingPrompts
 from transformers import AddedToken
 
 try:
@@ -19,8 +19,8 @@ try:
 except ImportError:
     PEFT_AVAILABLE = False
 
-from hnx_code.my_vllm_function import replace_execute_model
-from hnx_code.stage_time_utils import build_gt_stage_indices
+from sumground.modeling.my_vllm_function import replace_execute_model
+from sumground.modeling.stage_time_utils import build_gt_stage_indices
 
 
 def get_args():
@@ -83,6 +83,8 @@ def get_args():
     parser.add_argument("--summary_num", type=int, default=0, help="Summary num")
     parser.add_argument("--drop_the_summary_token", type=str, default='no', help="Drop the summary token")
     parser.add_argument("--use_new_summary_token", type=str, default='no', help="Use new summary token")
+    parser.add_argument("--summary_special_token_repeat", type=int, default=0,
+                        help="Repeat count for the registered <summary> special token when use_new_summary_token=yes.")
     parser.add_argument("--use_hard_ceil", type=str, default='no', help="Use hard ceil for video processing")
     parser.add_argument("--summary_interval_frame_num", type=int, default=0,
                         help="If > 0, dynamically compute summary_num = ceil(video_frame_num / summary_interval_frame_num) per sample. "
@@ -143,11 +145,13 @@ def get_args():
                              "ranges. When set, stage2 uses per-stage inference with "
                              "vision KV cache control instead of simple frame-slice.")
     parser.add_argument("--stage2_vision_cache_mode", type=str, default='anchor_positive_only',
-                        choices=['none', 'all', 'anchor_positive_only'],
+                        choices=['none', 'all', 'anchor_positive_only', 'fallback_anchor_only'],
                         help="Stage2 vision KV cache ablation mode: "
                              "'none' = discard all stages' vision KV; "
                              "'all' = retain all visible stages' vision KV; "
-                             "'anchor_positive_only' = retain only anchor+positive stages' vision KV.")
+                             "'anchor_positive_only' = retain only anchor+positive stages' vision KV; "
+                             "'fallback_anchor_only' = retain best-anchor vision KV only when "
+                             "the contiguous anchor-positive window has size 1.")
     parser.add_argument("--keep_anchor_vision_tokens", type=str, default='no',
                         help="If 'yes', preserve KV cache from the best (highest yes/no confidence) "
                              "anchor vision stage during inference. Only works with transformers-based "
@@ -332,8 +336,8 @@ def main(args):
     use_v6 = args.summary_num > 0 or args.summary_interval_frame_num > 0 or args.adaptive_frame_num
     use_stage_yesno_gate = args.enable_stage_yesno_gate == 'yes'
     if not use_v6:
-        from hnx_code.my_qwen_function import replace_sample
-        from hnx_code.my_timelabel_function import replace_timelabel
+        from sumground.modeling.my_qwen_function import replace_sample
+        from sumground.modeling.my_timelabel_function import replace_timelabel
     else:
         if use_stage_yesno_gate or args.visible_stages_detail_path is not None:
             # Anchor-stage-gate inference OR stage2 per-stage vision KV cache control:
@@ -342,13 +346,13 @@ def main(args):
             # enable_stage_gate_sampling=False — exactly what eval needs).
             # Stage2 with visible_stages_detail also needs the per-stage prefill
             # machinery from this variant.
-            from hnx_code.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import (
+            from sumground.modeling.my_qwen_function_v6_stage_gate_suffix_yesno_anchor_rl import (
                 replace_sample_k_stage_parallel as replace_sample,
             )
-            from hnx_code.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
+            from sumground.modeling.my_timelabel_function_v6_offset_stage_gate_suffix_yesno import replace_timelabel
         else:
-            from hnx_code.my_qwen_function_v6 import replace_sample
-            from hnx_code.my_timelabel_function_v6_offset import replace_timelabel
+            from sumground.modeling.my_qwen_function_v6 import replace_sample
+            from sumground.modeling.my_timelabel_function_v6_offset import replace_timelabel
 
     visual_compression = args.visual_compression == 'yes'
     if visual_compression or use_v6:
@@ -399,13 +403,24 @@ def main(args):
         print(f"[STAGE-GATE] suffix_token_ids={stage_suffix_token_ids}")
         print(f"[STAGE-GATE] anchor_visible_stage_num={args.anchor_visible_stage_num}")
 
-    # if args.use_new_summary_token == 'yes':
-    #     processor.tokenizer.add_special_tokens({
-    #         "additional_special_tokens": [AddedToken("<summary>", special=True, normalized=False)]
-    #     })
-    #     model.resize_token_embeddings(len(processor.tokenizer))
-    #     print(f"use_new_summary_token is enabled, add_special_tokens() is called")
-    #     print(f"summary_token_id: {processor.tokenizer.convert_tokens_to_ids('<summary>')[0]}")
+    summary_special_token_id = None
+    if args.use_new_summary_token == 'yes':
+        if args.summary_special_token_repeat <= 0:
+            raise ValueError("summary_special_token_repeat must be positive when use_new_summary_token=yes")
+        num_added = processor.tokenizer.add_special_tokens({
+            "additional_special_tokens": [AddedToken("<summary>", special=True, normalized=False)]
+        })
+        if num_added > 0:
+            model.resize_token_embeddings(len(processor.tokenizer))
+        summary_special_token_id = int(processor.tokenizer.convert_tokens_to_ids("<summary>"))
+        args.summary_text = "<summary>" * args.summary_special_token_repeat
+        print("use_new_summary_token is enabled, add_special_tokens() is called")
+        print(f"summary_token_id: {summary_special_token_id}; repeat={args.summary_special_token_repeat}")
+
+    def build_summary_token_ids(summary_text):
+        if args.use_new_summary_token == 'yes':
+            return [summary_special_token_id] * args.summary_special_token_repeat
+        return processor.tokenizer.encode(summary_text, add_special_tokens=False)
 
     if args.datatype == "mcq":
         # For MCQ tasks, the full prompt (question + options + instructions) is
@@ -414,9 +429,9 @@ def main(args):
         # unchanged, instead of wrapping it in a TG time-localisation template.
         QUESTION_TEMPLATE = "[EVENT]"
     elif args.use_nothink == 'yes':
-        QUESTION_TEMPLATE = MyPrompt.TEMPLATE_STAGE1
+        QUESTION_TEMPLATE = TemporalGroundingPrompts.TEMPLATE_STAGE1
     else:
-        QUESTION_TEMPLATE = MyPrompt.TEMPLATE_STAGE2
+        QUESTION_TEMPLATE = TemporalGroundingPrompts.TEMPLATE_STAGE2
     print("QUESTION_TEMPLATE:", QUESTION_TEMPLATE)
     # Determine if we should use huggingface format based on model type
     use_vllm = (args.datatype == "tg" or (args.datatype == "mcq" and args.split != "train")) and args.use_vllm_inference == 'yes'
@@ -511,7 +526,7 @@ def main(args):
                 summary_texts = batch_itm['summary_text']
                 summarize_token_ids = []
                 for summary_text in summary_texts:
-                    summarize_token_ids.append(processor.tokenizer.encode(summary_text, add_special_tokens=False))
+                    summarize_token_ids.append(build_summary_token_ids(summary_text))
                 if use_vllm:
                     output_texts = model.generate(
                         generate_inputs,
@@ -745,7 +760,7 @@ def main(args):
                         summary_texts_mcq = batch_itm.get('summary_text', [''])
                         summarize_token_ids_mcq = []
                         for st in summary_texts_mcq:
-                            summarize_token_ids_mcq.append(processor.tokenizer.encode(st, add_special_tokens=False))
+                            summarize_token_ids_mcq.append(build_summary_token_ids(st))
                         mcq_v6_kwargs = dict(
                             max_new_tokens=args.max_new_tokens,
                             summary_token_ids=summarize_token_ids_mcq,
@@ -881,6 +896,8 @@ if __name__ == "__main__":
         or "charades" in args.datasets \
         or "activitynet" in args.datasets \
         or "timelens_activitynet" in args.datasets \
+        or "timelens_charades" in args.datasets \
+        or "qvhighlights_timelens" in args.datasets \
         or "activitynet_captions" in args.datasets \
         or "charades_sta" in args.datasets \
         or "ego4d_nlq" in args.datasets \

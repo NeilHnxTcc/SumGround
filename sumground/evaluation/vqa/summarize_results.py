@@ -2,8 +2,8 @@
 Summarize all benchmark evaluation results.
 
 Usage:
-    python hnx_vqa/summarize_results.py
-    python hnx_vqa/summarize_results.py --results_dir hnx_vqa/results
+    python -m sumground.evaluation.vqa.summarize_results
+    python -m sumground.evaluation.vqa.summarize_results --results_dir sumground/evaluation/vqa/results
 """
 
 import argparse
@@ -45,7 +45,7 @@ def get_main_score(benchmark, scores):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--results_dir", default="hnx_vqa/results")
+    p.add_argument("--results_dir", default="sumground/evaluation/vqa/results")
     args = p.parse_args()
 
     print(f"\n{'='*70}")
