@@ -181,15 +181,8 @@ Long-video benchmarks report `R1@0.3`, `R1@0.5`, and `mIoU`; short-video benchma
 | TimeLens | 13.48 | 7.56 | 9.27 | 47.40 | 35.20 | 32.77 | 39.80 | 14.50 | 42.30 | 35.20 | 19.70 | 37.30 |
 | Time-R1, retrained | 1.95 | 0.63 | 1.68 | 21.49 | 11.05 | 15.20 | 57.74 | 31.53 | 51.19 | 26.39 | 12.39 | 29.99 |
 | TimeLens, retrained | 10.66 | 5.37 | 7.87 | 44.80 | 28.11 | 29.90 | 66.48 | 34.38 | 54.85 | 36.03 | 18.11 | 38.43 |
-| **SumGround** | **16.42** | **9.51** | **11.83** | **52.96** | **38.07** | **35.93** | **65.91** | **39.57** | **56.10** | **36.70** | **20.72** | **39.54** |
+| **SumGround** | 16.42 | 9.51 | 11.83 | 52.96 | 38.07 | 35.93 | 65.91 | 39.57 | 56.10 | 36.70 | 20.72 | 39.54 |
 
-### TimeLens Transfer
-
-| Dataset | mIoU | R1@.3 | R1@.5 | R1@.7 |
-| --- | ---: | ---: | ---: | ---: |
-| Charades-TimeLens | 41.94 | 62.09 | 40.11 | 20.43 |
-| ActivityNet-TimeLens | 43.92 | 59.71 | 45.88 | 29.71 |
-| QVHighlights-TimeLens | 56.80 | 73.78 | 61.32 | 43.15 |
 
 ### Video Understanding Preservation
 
@@ -198,19 +191,9 @@ Long-video benchmarks report `R1@0.3`, `R1@0.5`, and `mIoU`; short-video benchma
 | Qwen2-VL | 67.4 | 69.0 | 65.0 | 50.3 |
 | UniTime | 29.1 | 28.2 | 17.0 | 22.9 |
 | Qwen2.5-VL | 66.4 | 71.6 | 65.6 | 51.6 |
-| **SumGround** | **66.5** | **71.7** | **67.2** | **51.2** |
+| **SumGround** | 66.5 | 71.7 | 67.2 | 51.2 |
 
-### Efficiency And Ablations
 
-| Setting | Key Result |
-| --- | --- |
-| Ego4D-NLQ inference trade-off | SumGround processes 51,463 visual tokens with 3.95GB additional peak memory and reaches 16.42 R1@0.3, 9.51 R1@0.5, and 11.83 mIoU. |
-| Length-aware gradient gating | Retaining all visual-token gradients on long videos causes OOM; length-aware gating reaches 52.96 R1@0.3, 38.07 R1@0.5, and 35.93 mIoU on TACoS. |
-
-## Reproducibility Notes
-
-- The repository is a source-only release. Data, checkpoints, hybrid caches, preprocessed tensors, logs, and experiment outputs are excluded by `.gitignore`.
-- The final training path has been smoke-tested on an internal 8-GPU node through data-cache loading, model initialization, DeepSpeed/NCCL startup, and multiple training steps.
 
 ## Citation
 
@@ -227,6 +210,3 @@ Long-video benchmarks report `R1@0.3`, `R1@0.5`, and `mIoU`; short-video benchma
 
 This code builds on Time-R1/TimeZero-style GRPO training, Qwen2.5-VL, TRL, DeepSpeed, vLLM, and VideoMind-style dataset utilities. Third-party source headers and licenses are preserved where applicable.
 
-## License
-
-This repository follows the included `LICENSE.txt`. Please also respect the licenses of Qwen2.5-VL and all datasets used for training or evaluation.
