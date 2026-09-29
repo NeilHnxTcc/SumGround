@@ -1,33 +1,7 @@
 # SumGround
 
 Official code for [**Summarize Before Grounding: Query-Guided Chunk Condensation for Long-Video Temporal Grounding**](https://arxiv.org/abs/2609.34598).
-
-SumGround is a reinforcement learning from verifiable rewards (RLVR) framework for long-video temporal grounding. It condenses each video chunk into query-guided latent summaries, retrieves the summaries most associated with the query, and predicts the target temporal interval from the resulting focused context.
-
-This repository contains a cleaned release snapshot of the final training path, preprocessing utilities, temporal grounding evaluation, and video QA evaluation helpers. Large artifacts such as datasets, preprocessed tensors, logs, and checkpoints are intentionally excluded.
-
-## Highlights
-
-- **Query-guided latent summaries.** Long videos are processed chunk by chunk, retaining contextualized summary-prompt KV states instead of dense visual-token KV states.
-- **Associative summary retrieval.** A Yes/No logit margin ranks chunk summaries and selects an anchor-centered contiguous summary window for grounding.
-- **Length-aware gradient gating.** Visual-token gradients are retained for short videos and stopped for long videos while summary accumulation, retrieval, and grounding remain trainable.
-- **Dual-task RLVR.** Separate temporal-grounding and association rewards are normalized independently and combined as the published objective.
-- **Auxiliary visual cache.** Fine-grained visual KV states from the highest-scoring chunk are retained for short queried moments.
-
 ![SumGround pipeline](assets/sumground_pipeline.png)
-
-## Repository Layout
-
-```text
-sumground/
-  prompts.py                     # temporal grounding prompt templates
-  data/preprocess.py             # video dataset preprocessing entry point
-  modeling/                      # Qwen/Qwen2.5-VL modeling extensions
-  evaluation/vqa/               # video QA evaluation helpers
-scripts/                         # training, preprocessing, and evaluation launchers
-src/open_r1/                     # GRPO training entry point and trainer
-videomind/                       # dataset adapters and wrappers
-```
 
 ## Installation
 
@@ -193,13 +167,8 @@ bash scripts/eval_vqa.sh
 
 The VQA helper scripts cover TempCompass, MVBench, EgoSchema, and VideoMME.
 
-## Checkpoints
-
-The model reported in the paper is the two-epoch checkpoint at optimizer step `5298`, trained without a visible-range reward penalty. Checkpoints are not included in this source repository; release weights will be provided separately.
 
 ## Results
-
-The following numbers are from arXiv v1 of the paper.
 
 ### Temporal Grounding
 
